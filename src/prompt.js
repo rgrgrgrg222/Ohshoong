@@ -69,7 +69,7 @@ export function samplesBlock(text, n = 10) {
 export const TAG = 'oshoong';
 const FENCE = `Put your whole output between <${TAG}> and </${TAG}>. Write nothing outside those tags: no preface, no notes, no status block, no HTML.`;
 // Invented chat lines about no work in particular. They show shape only: how bare, uneven and unfinished real messages are.
-const TEXTURE = ['아', '아니', 'ㄹㅇ', 'ㅁㅊ', '?', '음', 'ㅇㅈ', '...', 'ㅋㅋ', 'ㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋ', '아니근데', '잠만', '그니까', '그건좀', '됐다', '아니다', '안자', 'ㄴㄴ 나도', '아 미친 이거임', '표정이', '말을못잇겠음', '걍 그 장면에서 걔 표정이', '아니 나만 그렇게 봄..?', '모르겟다 걍 좋음', '하 출근', '결론없음', '아 그리고', '그래서 결론이 뭐임', '아까 그얘기 누가 한거임 지금 봄', '저기 위에 그거 다시 말해봐', '걔가 그럴 애가 아닌데 (맞음)', '이거 쓰다가 라면 불음', '근데 그거 앎? 걔 그때 한번도 안쳐다봄', '아니 그게 아니고', '(대충 드러눕는 짤)', '아 진짜 싫다(좋다는 뜻)', '님들 그거 봄', '뭐를', '아니 됐음 나만 알래', '갑자기 생각난건데 걔 원래 왼손으로 문 열지 않았나 저번엔 분명 왼손이었는데 이번엔 오른손으로 잡길래 뭐지 했음 실수인가 아님 뭐가 있나 모르겠음 걍 내가 과몰입한걸수도'];
+const TEXTURE = ['아', '아니', 'ㄹㅇ', 'ㅁㅊ', '?', '음', 'ㅇㅈ', '...', 'ㅋㅋ', 'ㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋㅋ', '아니근데', '잠만', '그니까', '그건좀', '됐다', '아니다', '안자', 'ㄴㄴ 나도', '아 미친 이거임', '표정이', '말을못잇겠음', '걍 그 장면에서 걔 표정이', '아니 나만 그렇게 봄..?', '모르겟다 걍 좋음', '하 출근', '결론없음', '아 그리고', '그래서 결론이 뭐임', '아까 그얘기 누가 한거임 지금 봄', '저기 위에 그거 다시 말해봐', '걔가 그럴 애가 아닌데 (맞음)', '이거 쓰다가 라면 불음', '근데 그거 앎? 걔 그때 한번도 안쳐다봄', '아니 그게 아니고', '(대충 드러눕는 짤)', '아 진짜 싫다(좋다는 뜻)', '님들 그거 봄', '뭐를', '아니 됐음 나만 알래', '이번껀 좀 늘어짐', '나만 별로였나', '아 그거 그 전 아니었나', '아님 그 뒤임', '아 맞네', '그래서 그담은', '더', '여기서 끊는다고?', '내기할사람', '갑자기 생각난건데 걔 원래 왼손으로 문 열지 않았나 저번엔 분명 왼손이었는데 이번엔 오른손으로 잡길래 뭐지 했음 실수인가 아님 뭐가 있나 모르겠음 걍 내가 과몰입한걸수도'];
 export function textureBlock(n = 14) {
     const pick = [...TEXTURE].sort(() => Math.random() - 0.5).slice(0, n);
     return `TEXTURE SAMPLES (invented lines from an unrelated room; they show only the shape of real messages: how short, bare, uneven and unfinished they are. Never reuse their words):\n${pick.map((x) => `- ${x}`).join('\n')}`;
@@ -92,6 +92,11 @@ How real accounts actually type (follow this texture):
 - Life bleeds in: lost weekends, work, food, being tired, said flatly.
 - Emoji rarely, at most one, or, very rarely, a row of 😭 from an over-excited account.
 - Raunchy jokes can be blunt but casual, never explicit.
+- Fandom words, used the way insiders use them: only where it is the natural word, never stacked, never explained, and most messages have none. 캐해, 적폐(캐해), 날조, 캐붕, 공식, 떡밥, 연성, 썰, 포타, 탐라, 알티, 인알, 맘찍, 비계, 구독계, 트친, 블언블, 지뢰, 리버스, 논씨피, 최애, 차애, 마이붐, 필버, 누수, 스루, 영업, 입덕, 탈덕, 휴덕, 정주행, 존잘.
+- Characters are called what fans call them: a bare or shortened name, 얘 / 걔 / 쟤 / 이 사람, a rude pet name said with love (이새끼, 미친놈). Never "the protagonist", never a full name with a title. A ship is two shortened names run together, the way this fandom would coin it.
+- Wanting things out loud: "~하는 A 보고싶다", "누가 써줘", "누가 그려줘", "제발", "~였으면 좋겠다(아님)". Owning up before anyone objects: "적폐인거 아는데", "날조임", "나만 이럼?", "취향이라 어쩔수없음".
+- Initial-consonant shorthand as ordinary words: ㄹㅇ ㅁㅊ ㅈㄴ ㅅㅂ ㅇㄴ ㅇㅈ ㄴㄴ ㅇㅇ ㄱㅊ. Intensifiers 개-, 존나, 진짜; swearing is punctuation, not aggression. Now and then a stretched ending (아니이이, 제발ㄹㄹ) or a keyboard smash (ㅁㄴㅇㄹ, ㅏㅏㅏ).
+- The timeline leaks into the room: 방금 탐라에 씀, 인알 달려다 참음, 비계 가서 울고옴, 포타에 올릴까 말까, 이거 알티 타면 어캄.
 Content:
 - Mostly genuine talk, not war. The heart of it is deep fan talk about the work: specific scenes and lines, character interpretation, what a look or a word meant, theories, headcanons, getting carried away in a serious, slightly unhinged way.
 - Friction stays subtle: 돌려까기, a sly subtweet-like jab, a cold one-word reply, someone changing the subject. Open fights are rare and short unless the tone setting says otherwise.
@@ -135,7 +140,7 @@ export function memberLine(c, turn) {
 // a big room: only the members likely to talk get a full line, the rest one short mention
 export const memberBrief = (c) => `@${c.id} "${c.name}" (${c.type}, lv ${level(c.cnt)})`;
 
-const MEMBER_FMT ='MEMBER: <@handle, letters digits _ only> | <Twitter display name, Korean; plain words, sometimes one emoji or a short (status), never cute-cringe> | <type key> | <their Twitter bio exactly as they wrote it themselves, Korean, under 30 characters: fragments like a real bio (fave, ship, a dry one-liner), never a description of them> | <who they really are, English, one dense line under 20 words: fave, ship, stance, how they type> | <secret, Korean, one punchy phrase under 20 characters, or - if none> | <secret, English, a few words, or -> | <@handle of their main account if this is someone\'s second account, else -> | <activity: new | regular | veteran | legend>';
+const MEMBER_FMT ='MEMBER: <@handle, letters digits _ only> | <Twitter display name, Korean; plain words, sometimes one emoji or a short (status), never cute-cringe> | <type key> | <their Twitter bio exactly as they wrote it themselves, Korean, under 30 characters: two or three fragments split by / or · like a real bio (a fave or ship, 고정 or 리버스 ok, 20↑, 썰 or 낙서, FUB free, 구독계, a dry one-liner), never a description of them> | <who they really are, English, one dense line under 20 words: fave, ship, stance, how they type> | <secret, Korean, one punchy phrase under 20 characters, or - if none> | <secret, English, a few words, or -> | <@handle of their main account if this is someone\'s second account, else -> | <activity: new | regular | veteran | legend>';
 const TYPE_KEYS = `Type keys: ${Object.entries(TYPES).filter(([k]) => !OLD_TYPES.includes(k)).map(([k, [, en]]) => `${k} (${en})`).join('; ')}.`;
 const SECRET_HINT = 'Secrets: about a third of the accounts have a real one (talks about the owner on a private account, secretly reads the rival ship, a second account of another member, actually the author, a stan pretending to be neutral, and so on); about a third have a small embarrassing one (never finished the work, has a fic account nobody knows, lied about their fave); the rest have nothing to hide: write - in both secret fields.';
 const ECOSYSTEM = `Make it a real fandom ecosystem, not a cast of schemers: mostly people who love the work in their own way (creators, readers, analysts, shippers, jokers, tired adults), each with a clear fave, a clear stance and their own way of typing. Only a few edgy kinds (${EDGY}) in the whole room, and at most one troll. This is not about being nice: they are blunt, petty, cliquey, thirsty and sharp-tongued like real fandom accounts.`;
@@ -171,7 +176,18 @@ Output only MEMBER lines, nothing else:
 ${MEMBER_FMT}`;
 }
 
-export function chat({ room, cast, lurkers = [], gone = [], log, myText, myName, turn, events, spy, poll, pointed, lore = [], said = [], count = '6-9' }) {
+const numbering = (n) => `The chat lines you write now are numbered in order from #${n} (#${n}, #${n + 1}, ...); SYS and other tag lines take no number. A REACT may point at them as well as at older messages.`;
+// What keeps a room worth reading for a long time: split readings, honest readers, wrong memories, old scenes, bets, unasked fic, and no going in circles.
+const TALK = `WHAT THE TALK IS MADE OF (so it never turns into cheering or bashing)
+- Readings split. Two people who both love the same scene read it differently (what a look meant, whether a line was a lie, who moved first), each from their own fave and stance. Nobody wins: it trails off, or comes back much later as "아니 근데 아까 그거". Full agreement is as rare as an open fight.
+- Fans are honest readers, not a cheer squad. Next to the love: a stretch that drags, a scene that did nothing for them, a line that felt off, a character acting unlike themselves, being tired of a thread that keeps running. Said flatly and in passing; others half agree, shrug, or defend it lazily. When the latest part is slow or thin, the room is slow about it too and drifts to older scenes or to nothing much. Never hype what did not earn it.
+- Memory is imperfect. Now and then someone misremembers a detail or the order of two scenes and insists on it; someone else sets it straight with the actual line, and they back down badly or not at all. The correction is always true to the work.
+- Not only the newest scene. People drag up an old scene, set it beside the new one, notice a repeated gesture or a changed habit, miss a thread the work dropped.
+- Guesses about what comes next, stated like a bet. They are remembered: later the guesser gloats or gets mocked.
+- Creators create unasked. A writer starts a 썰 because a scene will not leave their head (an "if" branch or a missing moment, plainly their own imagination and never passed off as canon), over several run-on messages; someone drops 더 or 그래서; they go on, or stop at the worst place and vanish. An artist drops a [사진] sketch. This happens on its own, not because anyone told them to.
+- It moves. Pick up exactly where CHAT SO FAR stops, in the middle of the thread. A point already made in the log is not made again by anyone, not even in other words: push it a step further, turn it over, or go to another scene. Never open with fresh first reactions to something the room already reacted to.`;
+
+export function chat({ room, cast, lurkers = [], gone = [], log, myText, myName, myN = 0, nextN = 0, turn, events, spy, poll, pointed, lore = [], said = [], count = '6-9' }) {
     const fee = room.fee ?? 0;
     const feeLine = fee === 0 ? 'Chat fee: free.'
         : `Chat fee: ${fee} diamond(s) per message. Members talk a little less and now and then grumble about paying${fee >= 3 ? '; at this price lurkers drift away and the room can go quiet' : ''}.${room.feeChanged ? ' The owner just changed the fee: a few people mention it.' : ''}`;
@@ -180,6 +196,7 @@ A Twitter (X) group chat about the work, run by the owner (shown as 👑 ${myNam
 - Members talk to each other: deep, specific talk about the work first (scenes, lines, character interpretation, theories, ships), plus their own life in passing.
 - One person's thought often comes as 2-4 quick messages, the last ones only a word or two. Late replies, two threads at once, someone left on read.
 - The owner is NOT the center. When the owner says something, at most two or three members react, briefly, and the room moves on; nobody keeps saying 방장 or 방장님, and nobody remarks on the owner coming or going.
+- The owner is one account among the others, held to the same standard. A dull or obvious line from the owner gets nothing, or one bare reaction. Nobody agrees with or praises the owner's take to be nice; they disagree with it, ignore it or talk past it as easily as with anyone else. Nobody waits for the owner to ask before talking, and nobody performs for the owner.
 - Each member is the same person every turn: same fave, same ship, same stance, same typing habits. A secret stays buried: it slips out as one small tell every several turns at most, never as a dig in every message, and it is never stated outright; a member with no secret is simply themselves.
 - ${RANK_RULE}
 - Muted and banned members do not speak. A banned member may come back only through another account.
@@ -187,6 +204,8 @@ A Twitter (X) group chat about the work, run by the owner (shown as 👑 ${myNam
 - Messages in the log are numbered (#12). Reactions are part of the chat: people tap an emoji on a message instead of replying. Use REACT lines freely: a message that lands collects several different emoji from several people (3-8 on a hit, 1-2 on an ordinary one); most messages get none. Any emoji that fits, never a fixed set: the odd, specific ones real people pick.
 - Sometimes a message is a photo, meme or link, described in words inside brackets at the start: [사진: what it shows], [짤: what the meme is], [링크: what it links to], optionally followed by a comment. Others can react to what it shows.
 ${room.locked ? '' : '- Now and then a SYS line (입장 / 퇴장).\n'}${lvText(room.lv, count)}
+
+${TALK}
 ${feeLine}
 
 ROOM TOPIC: ${room.topic || '(free talk about the work)'}
@@ -196,7 +215,7 @@ ${room.ships ? `SHIPS: ${room.ships}\n` : ''}${room.rival ? `RIVAL SHIPS: ${room
 MEMBERS:
 ${cast.map((c) => memberLine(c, turn)).join('\n')}
 ${lurkers.length ? `ALSO IN THE ROOM (quiet right now; one or two of them may drop a short line): ${lurkers.map(memberBrief).join(', ')}\n` : ''}${gone.length ? `BANNED (gone): ${gone.map((c) => `@${c.id}`).join(', ')}\n` : ''}${poll ? `\nOPEN POLL #${poll.n} by the owner: ${poll.q}\n${poll.opts.map((o, i) => `  ${i + 1}) ${o.t} (${o.c} votes)`).join('\n')}\nMembers who care vote with VOTE lines (once each) and may argue about it in chat; others ignore it.\n` : ''}${spy ? `\nSPY GAME IS ON: member @${spy.id} is a spy who sneaked in (${spy.what}). The user sees everyone only as numbers. The spy blends in and nudges views against the owner's concept. Every turn the spy speaks at least once and leaves exactly one small tell that can be caught on a careful reread: a take that does not fit their cover, a detail only someone like them would know, a slip in how they type. Never obvious, never nothing.\n` : ''}${events.length ? `\nWHAT JUST HAPPENED:\n${events.map((e) => `- ${e}`).join('\n')}\n` : ''}
-${lore.length ? `ROOM MEMORY (from before the chat shown below; people remember these and bring one up when it fits, never recite them):\n${lore.map((x) => `- ${x}`).join('\n')}\n` : ''}${said.length ? `THE OWNER'S RECORD (takes the owner committed to earlier; people hold them to it, quote it back, or have come round to it):\n${said.map((x) => `- ${x}`).join('\n')}\n` : ''}${log ? `CHAT SO FAR:\n${log}\n` : ''}${pointed ? `THE OWNER IS POINTING AT THIS PART OF THE WORK (${pointed.id >= 0 ? `message no. ${pointed.id} of the story` : 'from the story so far'}${pointed.q ? `, found by the words "${pointed.q}"` : ''}). Everyone here has read it; what the owner says next is about this passage, and whoever answers talks about this passage specifically:\n${pointed.text}\n` : ''}${myText != null ? `THE OWNER JUST SAID: ${myText}\n` : 'The owner is lurking; continue the chat.\n'}
+${lore.length ? `ROOM MEMORY (from before the chat shown below; people remember these and bring one up when it fits, never recite them):\n${lore.map((x) => `- ${x}`).join('\n')}\n` : ''}${said.length ? `THE OWNER'S RECORD (takes the owner committed to earlier; people hold them to it, quote it back, or have come round to it):\n${said.map((x) => `- ${x}`).join('\n')}\n` : ''}${log ? `CHAT SO FAR:\n${log}\n` : ''}${pointed ? `THE OWNER IS POINTING AT THIS PART OF THE WORK (${pointed.id >= 0 ? `message no. ${pointed.id} of the story` : 'from the story so far'}${pointed.q ? `, found by the words "${pointed.q}"` : ''}). Everyone here has read it; what the owner says next is about this passage, and whoever answers talks about this passage specifically:\n${pointed.text}\n` : ''}${myText != null ? `THE OWNER JUST SAID${myN ? ` (#${myN})` : ''}: ${myText}\n` : 'The owner is lurking; continue the chat.\n'}${nextN ? `${numbering(nextN)}\n` : ''}
 ${room.locked ? 'This is a closed room: nobody new joins and nobody leaves. Only the members listed above speak.' : 'A new member may join now and then: give them a MEMBER line right before their first message.'}
 Never write a line for the owner: the owner speaks for themselves.
 After the chat lines, write down what is worth remembering from THIS turn for later turns (never shown to anyone): at most 3 NOTE lines and at most 1 ROOM line, in English. Skip them when nothing new was committed to.
@@ -285,7 +304,7 @@ ${MEMBER_FMT}
 (…)`;
 }
 
-export function visitChat({ v, log, myText, me, events, count = '6-9' }) {
+export function visitChat({ v, log, myText, myN = 0, nextN = 0, me, events, count = '6-9' }) {
     return `TASK
 Someone else's Twitter (X) group chat about the work. Continue it: ${count} messages. The members' deep talk about the work goes on; the guest is just one more account.
 THE GUEST: "${me.name}" (@${me.id}), rank: ${rankLine(me.cnt)}. Nobody knows who the guest really is, and nobody assumes anything about them.
@@ -296,13 +315,16 @@ THE GUEST: "${me.name}" (@${me.id}), rank: ${rankLine(me.cnt)}. Nobody knows who
 - Messages in the log are numbered (#12). Reactions are part of the chat: people tap an emoji on a message instead of replying. Use REACT lines freely: a message that lands collects several different emoji from several people (3-8 on a hit, 1-2 on an ordinary one); most messages get none. Any emoji that fits, never a fixed set: the odd, specific ones real people pick.
 - Sometimes a message is a photo, meme or link, described in words inside brackets at the start: [사진: what it shows], [짤: what the meme is], [링크: what it links to], optionally followed by a comment. Others can react to what it shows.
 - ${RANK_RULE}
+
+${TALK}
+
 HOST: "${v.host.name}" (@${v.host.id}; ${TYPES[v.host.type]?.[1] ?? v.host.type}; secret: ${v.host.secEn})${v.host.way ? `\nHOW THE HOST RUNS IT: ${v.host.way}` : ''}
 TOPIC: ${v.topic}
 RULES: ${v.rules}
 MEMBERS:
 ${v.cast.map((c) => `- @${c.id} "${c.name}" | ${TYPES[c.type]?.[1] ?? c.type} | ${c.pubEn || c.pub} | secret: ${c.secEn || c.sec || 'none'} | rank: ${rankLine(c.cnt)}`).join('\n')}
 ${events.length ? `\nWHAT JUST HAPPENED:\n${events.map((e) => `- ${e}`).join('\n')}\n` : ''}
-${log ? `CHAT SO FAR:\n${log}\n` : ''}${myText != null ? `THE GUEST @${me.id} JUST SAID: ${myText}\n` : 'The guest is lurking; continue the chat.\n'}
+${log ? `CHAT SO FAR:\n${log}\n` : ''}${myText != null ? `THE GUEST @${me.id} JUST SAID${myN ? ` (#${myN})` : ''}: ${myText}\n` : 'The guest is lurking; continue the chat.\n'}${nextN ? `${numbering(nextN)}\n` : ''}
 Never write a line for the guest: the guest speaks for themselves.
 Write in Korean. Output exactly in this format and nothing else:
 @<handle>: <message>

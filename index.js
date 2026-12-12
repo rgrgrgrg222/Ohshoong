@@ -19,7 +19,7 @@ const FULL = 14;   // members sent to the model with a full line; the rest of a 
 const GUEST = ['새벽세시', '빵', '마감도망중', '고양이발', '잠안옴', '복숭아', '감자칩', '구석', '눈팅', '퇴근하고싶다'];
 const guestName = () => GUEST[Math.floor(Math.random() * GUEST.length)];
 
-const ui = { react: '', reply: null, undo: null, stop: null, attach: false, attKind: 'photo', nick: false, open: false, tab: 'room', busy: '', typing: false, sheet: '', pick: '', inputs: {}, gear: false, arm: '', more: new Set() };
+const ui = { react: '', reply: null, undo: null, stop: null, asking: false, older: 0, dia: null, attach: false, attKind: 'photo', nick: false, open: false, tab: 'room', busy: '', typing: false, sheet: '', pick: '', inputs: {}, gear: false, arm: '', more: new Set() };
 
 // ---------- saved data ----------
 function cfg() {
@@ -30,10 +30,12 @@ function cfg() {
 const saveCfg = () => { try { ctx().saveSettingsDebounced(); } catch (e) { /* later */ } };
 const hasChat = () => { try { return !!ctx().getCurrentChatId?.(); } catch (e) { return false; } };
 const newRoom = () => ({ topic: '', allow: '', deny: '', ships: '', rival: '', note: '', fee: 0, feeAt: -99, lv: { amount: 3, people: 3, aggro: 2, harsh: 2 }, log: [], turn: 0, events: [] });
+const ready = new WeakSet();
 function meta() {
     const md = ctx().chatMetadata;
     if (!md || !hasChat()) return null;
     const m = (md[KEY] ??= {});
+    if (ready.has(m)) return m;
     m.me ??= { nick: ctx().name1 || '나', handle: 'me', bio: '', followers: 120, following: 80, kinds: ['작품팬'], fave: '', acct: '', secret: '' };
     if (!m.me.kinds) { m.me.kinds = ['작품팬']; m.me.fave ??= ''; m.me.acct = [m.me.acct, m.me.tweet].filter(Boolean).join(' / '); delete m.me.role; delete m.me.tweet; }   // the older profile
     m.dia ??= 100; m.cast ??= []; m.room ??= newRoom(); m.push ??= []; m.pushNote ??= ''; m.visit ??= null; m.visitNote ??= ''; m.spy ??= null;
@@ -41,6 +43,7 @@ function meta() {
     if (m.cast.some((c) => !c.id)) { m.cast = []; m.room.log = []; m.spy = null; }   // members from the old IP version
     if (m.visit && !m.visit.me) m.visit = null;
     for (const p of m.push) { if (p.th) { p.a = p.th.find((x) => x.me)?.t ?? ''; delete p.th; } if (p.cs) { if (p.cs.length && !p.re) p.re = p.cs.map((t) => ({ n: '', t })); delete p.cs; } p.a ??= ''; }
+    ready.add(m);
     return m;
 }
 const saveMeta = () => { try { ctx().saveMetadataDebounced?.(); } catch (e) { /* later */ } };
@@ -82,7 +85,19 @@ function lines(text) {
     return out.filter((x) => x.v);
 }
 const cols = (v) => v.split('|').map((x) => tidy(x));
-async function gen(task, note, withProfile = true) {
+// what has arrived so far of a streamed answer: only whole lines inside our tag
+function live(t) {
+    const s = String(t ?? '').replace(/<think(ing)?>[\s\S]*?<\/think(ing)?>/gi, '').replace(/\r/g, '');
+    if (/<think(ing)?>/i.test(s)) return '';
+    const at = s.toLowerCase().lastIndexOf(`<${TAG}>`); if (at < 0) return '';
+    const body = s.slice(at + TAG.length + 2), end = body.search(new RegExp(`</${TAG}>`, 'i'));
+    return end >= 0 ? body.slice(0, end) : body.slice(0, body.lastIndexOf('\n') + 1);
+}
+async function gen(task, note, withProfile = true, onText = null) {
+    ui.asking = true;
+    try { return await ask(task, note, withProfile, onText); } finally { ui.asking = false; ui.stop = null; }
+}
+async function ask(task, note, withProfile, onText) {
     const c = ctx(), quiet = !!cfg().preset, m = meta();
     const extra = String(note ?? '').trim() ? `EXTRA INSTRUCTIONS FROM THE USER (they override the style rules above; keep the output format):\n${note.trim()}` : '';
     const own = profile();
@@ -95,7 +110,19 @@ async function gen(task, note, withProfile = true) {
     // 오슝's own connection: a saved connection profile, so the main chat's API is left alone. Reply length follows that profile's preset.
     const stop = new AbortController(); ui.stop = () => stop.abort();
     const len = own.preset ? undefined : (Number(c.chatCompletionSettings?.openai_max_tokens) || undefined);
-    const got = await within(c.ConnectionManagerRequestService.sendRequest(own.id, [{ role: 'system', content: SYS }, { role: 'user', content: prompt }], len, { signal: stop.signal }), 180000);
+    const send = (stream) => c.ConnectionManagerRequestService.sendRequest(own.id, [{ role: 'system', content: SYS }, { role: 'user', content: prompt }], len, { signal: stop.signal, stream });
+    if (onText) {
+        let text = '', any = false;
+        try {
+            const res = await within(send(true), 180000);
+            if (typeof res !== 'function') return clean(typeof res === 'string' ? res : res?.content);
+            await within((async () => { for await (const part of res()) { any = true; text = String(part?.text ?? ''); onText(live(text)); } })(), 300000);
+            if (text.trim()) return clean(text);
+        } catch (e) {
+            if (any || stop.signal.aborted) { stop.abort(); throw e; }   // cut off part-way. Otherwise this connection cannot stream: ask the plain way below
+        }
+    }
+    const got = await within(send(false), 180000);
     return clean(typeof got === 'string' ? got : got?.content);
 }
 // connection profiles 오슝 can use on its own
@@ -103,8 +130,8 @@ function profiles() { try { return ctx().ConnectionManagerRequestService.getSupp
 const profile = () => (cfg().profile ? profiles().find((p) => p.id === cfg().profile) : null);
 function stopGen() {
     if (!ui.busy) return;
-    ui.stopped = true;
-    if (ui.flow) return;   // the answer is already here: just show the rest at once
+    ui.stopped = true;   // whatever has already arrived is shown at once
+    if (!ui.asking) return;
     try { ui.stop ? ui.stop() : ctx().stopGeneration?.(); } catch (e) { /* nothing to stop */ }
 }
 function blocked() {
@@ -117,7 +144,7 @@ async function run(key, fn) {
     ui.busy = key; ui.stopped = false; ui.stop = null; ui.chat = ctx().getCurrentChatId?.(); render();
     let ok = true;
     try { await fn(); } catch (e) { ok = false; console.error('[오슝]', e); if (!ui.stopped) toast('응답을 못 받았어요. 한 번 더 눌러 주세요.', 'error'); }
-    ui.busy = ''; ui.typing = false; ui.flow = false; ui.stop = null; saveMeta(); render();
+    ui.busy = ''; ui.typing = false; ui.flow = false; ui.stop = null; ui.asking = false; saveMeta(); render();
     return ok;
 }
 const take = (k) => String(ui.inputs[k] ?? '').trim();
@@ -155,19 +182,34 @@ function addReact(list, n, e) {
 // every emoji in a string, whole (skin tones and joined ones kept together); no fixed set
 const emojis = (v) => (String(v ?? '').match(/\p{Extended_Pictographic}(?:\uFE0F|[\u{1F3FB}-\u{1F3FF}]|\u200D\p{Extended_Pictographic}\uFE0F?)*|\p{Regional_Indicator}{2}/gu) ?? []).slice(0, 8);
 const mineOf = (x) => x.mine ?? (x.my ? [x.my] : []);
-// stream lines in one by one, like a live chat
-async function stream(list, items, box) {
-    ui.flow = true;
-    for (const x of items) {
-        if (x.react) { addReact(list, x.react, x.e); continue; }
-        const live = ui.open && !ui.stopped && ctx().getCurrentChatId?.() === ui.chat;   // nobody watching: no need to act it out
-        ui.typing = live; if (live) render();
-        if (live) await sleep(Math.min(900, 220 + String(x.t).length * 22) * (0.6 + Math.random() * 0.8));
-        ui.typing = false; list.push(x); if (box) number(box, [x]); render();
-    }
-    ui.flow = false;
-    if (list.length > 500) list.splice(0, list.length - 500);
+// Lines come in one by one, like a live chat. The queue can be fed while it is still showing, so a streamed answer starts
+// scrolling before the model has finished; the dots stay up while more is on the way.
+function pump(list, box) {
+    const q = []; let closed = false, wake = null, last = '';
+    ui.flow = true; ui.typing = true; render();
+    const loop = (async () => {
+        for (;;) {
+            if (!q.length) { if (closed) break; await new Promise((r) => { wake = r; }); continue; }
+            const x = q.shift();
+            const watching = ui.open && !ui.stopped && ctx().getCurrentChatId?.() === ui.chat;   // nobody watching: no need to act it out
+            if (x.react) { addReact(list, x.react, x.e); if (watching) { render(); await sleep(70); } continue; }
+            if (watching) {
+                const who = x.sys ? '' : x.host ? 'HOST' : x.id;
+                let ms = Math.min(620, 150 + String(x.t).length * 14) * (0.7 + Math.random() * 0.6);
+                if (who && who === last) ms *= 0.55;   // the same person typing on
+                if (q.length > 4) ms *= 0.5;           // falling behind what has arrived: catch up
+                last = who; ui.typing = true; render(); await sleep(ms);
+            }
+            list.push(x); if (box) number(box, [x]);
+            ui.typing = watching && (q.length > 0 || !closed); render();
+        }
+    })();
+    return {
+        push(x) { q.push(x); if (wake) { wake(); wake = null; } },
+        async done() { closed = true; if (wake) { wake(); wake = null; } await loop; ui.flow = false; ui.typing = false; if (list.length > 500) list.splice(0, list.length - 500); },
+    };
 }
+async function stream(list, items, box) { const q = pump(list, box); for (const x of items) q.push(x); await q.done(); }
 
 // ---------- my room ----------
 function openRoom() {
@@ -261,29 +303,37 @@ async function turn(text, att, rp) {
     const pollItem = r.log.find((x) => x.poll && x.open);
     const poll = pollItem ? { n: pollItem.n, q: pollItem.q, opts: pollItem.opts.map((o) => ({ t: o.t, c: o.v.length })) } : null;
     const myLine = text != null ? `${rp ? `(replying to #${rp}) ` : ''}${attText(att)}${text}` : null;
-    const out = lines(await gen(chat({ room: r, ...split(m), log, myText: myLine, myName: me.nick, turn: r.turn, events: r.events, spy, poll, pointed: ref, lore: r.lore ?? [], said: r.said ?? [], count: pace(r, text, m.cast.filter((c) => !c.banned).length) }), r.note));
-    const items = []; let flagged = false;
-    for (const x of out) {
+    const q = pump(r.log, r), talked = new Set(), find = (h) => m.cast.find((c) => c.id === handleOf(h));
+    let flagged = false, seen = 0;
+    const one = (x) => {
         const k = x.k.toUpperCase();
-        if (k === 'MEMBER') { if (r.locked) continue; const c = member(x.v, m.cast); items.push({ sys: true, t: spy ? '누군가 들어왔어요' : `${plainName(c)}님이 들어왔어요` }); continue; }
-        if (k === 'SYS') { items.push({ sys: true, t: x.v }); continue; }
-        if (k === 'NOTE' || k === 'ROOM') { remember(m, k, x.v); continue; }
-        if (k === 'FLAG') { const [h, why] = cols(x.v); const c = byId(handleOf(h)); if (c && !flagged && c.flagAt !== r.turn - 1) { flagged = true; c.flagAt = r.turn; c.dots += 1; c.flags = [...c.flags, why || '규칙 위반'].slice(-3); } continue; }   // one red dot a turn, never the same person twice running
-        if (k === 'REACT') { const [n, e] = cols(x.v); for (const one of emojis(e)) items.push({ react: n.replace(/\D/g, ''), e: one }); continue; }
-        if (k === 'VOTE') { const [h, o] = cols(x.v); const c = byId(handleOf(h)), opt = pollItem?.opts[parseInt(o, 10) - 1]; if (c && opt && !pollItem.opts.some((y) => y.v.includes(c.id))) opt.v.push(c.id); continue; }
-        if (k === 'OWNER' || x.k.startsWith('👑') || x.k === m.me.nick) continue;
-        let c = speaker(x.k, m.cast); if (!c) continue;
-        if (typeof c === 'string') { if (r.locked) continue; c = member(`@${c} | - | fan | - | a passer-by | - | - | - | new`, m.cast); }
-        if (c.banned || c.muteUntil > r.turn) continue;
-        c.cnt = (c.cnt || 0) + 1;
-        items.push({ id: c.id, t: x.v });
-    }
-    if (!items.some((x) => x.id)) throw new Error('no chat');
+        if (k === 'MEMBER') { if (r.locked) return; const c = member(x.v, m.cast); q.push({ sys: true, t: spy ? '누군가 들어왔어요' : `${plainName(c)}님이 들어왔어요` }); return; }
+        if (k === 'SYS') return q.push({ sys: true, t: x.v });
+        if (k === 'NOTE' || k === 'ROOM') return remember(m, k, x.v);
+        if (k === 'FLAG') { const [h, why] = cols(x.v); const c = find(h); if (c && !flagged && c.flagAt !== r.turn - 1) { flagged = true; c.flagAt = r.turn; c.dots += 1; c.flags = [...c.flags, why || '규칙 위반'].slice(-3); } return; }   // one red dot a turn, never the same person twice running
+        if (k === 'REACT') { const [n, e] = cols(x.v); for (const emo of emojis(e)) q.push({ react: n.replace(/\D/g, ''), e: emo }); return; }
+        if (k === 'VOTE') { const [h, o] = cols(x.v); const c = find(h), opt = pollItem?.opts[parseInt(o, 10) - 1]; if (c && opt && !pollItem.opts.some((y) => y.v.includes(c.id))) opt.v.push(c.id); return; }
+        if (k === 'OWNER' || x.k.startsWith('👑') || x.k === me.nick || (me.handle && handleOf(x.k) === me.handle)) return;   // never a line in my name
+        let c = speaker(x.k, m.cast); if (!c) return;
+        if (typeof c === 'string') { if (r.locked) return; c = member(`@${c} | - | fan | - | a passer-by | - | - | - | new`, m.cast); }
+        if (c.banned || c.muteUntil > r.turn) return;
+        c.cnt = (c.cnt || 0) + 1; talked.add(c.id);
+        q.push({ id: c.id, t: x.v });
+    };
+    const feed = (all, upto) => { for (; seen < upto; seen++) one(all[seen]); };
+    try {
+        let raw = null;
+        const task = chat({ room: r, ...split(m), log, myText: myLine, myName: me.nick, myN: text != null ? r.log.at(-1).n : 0, nextN: (r.seq || 0) + 1, turn: r.turn, events: r.events, spy, poll, pointed: ref, lore: r.lore ?? [], said: r.said ?? [], count: pace(r, text, m.cast.filter((c) => !c.banned).length) });
+        // while it streams, the newest line is held back: the next line may still belong to it
+        try { raw = await gen(task, r.note, true, (part) => { const all = lines(part); feed(all, all.length - 1); }); } catch (e) { if (!talked.size) throw e; }   // cut off part-way: what came stays
+        if (raw != null) { const all = lines(raw); feed(all, all.length); }
+        if (!talked.size) throw new Error('no chat');
+    } catch (e) { await q.done(); throw e; }
     r.events = [];
     r.turn += 1;
-    await stream(r.log, items, r);
-    const paid = new Set(items.filter((x) => x.id).map((x) => x.id)).size * (r.fee || 0);   // per person who talked, not per line
-    if (paid) addDia(paid, '채팅비 수금');
+    await q.done();
+    const paid = talked.size * (r.fee || 0);   // per person who talked, not per line
+    if (paid) { m.dia = Math.max(0, m.dia + paid); toast(`+${paid}💎 채팅비 수금`, 'success'); }
     if (m.spy && !m.spy.done && r.turn >= m.spy.end) endSpy(null);
 }
 function attOf(scope) {
@@ -308,7 +358,7 @@ function say() {
 function redo() {
     const u = ui.undo, m = meta(); if (!u || !m || blocked()) return;
     if (u.w === 'room') { Object.assign(m, JSON.parse(u.snap)); roomTurn(u.text, u.att, u.rp, u.snap); }
-    else { m.visit = JSON.parse(u.snap); visitSay(u.text, u.att, u.snap); }
+    else { m.visit = JSON.parse(u.snap); visitSay(u.text, u.att, u.snap, u.rp || 0); }
 }
 // more people: promote the room on my timeline. A bigger account pulls a bigger crowd.
 function invite() {
@@ -508,33 +558,39 @@ function vSpeaker(k, v) {
     c.cnt = (c.cnt || 0) + 1;
     return { id: c.id };
 }
-function visitSay(text, att, snap) {
+function visitSay(text, att, snap, rp0) {
     const m = meta(), v = m.visit; if (!v || v.kicked || blocked()) return;
     if (text != null && v.muteUntil > v.turn) return toast('지금은 말을 못 해요 (방장이 막음)');
     snap ??= JSON.stringify(v); ui.undo = null;
-    const rp = text != null && ui.reply?.w === 'visit' ? ui.reply.n : 0; ui.reply = null;
+    const rp = text == null ? 0 : rp0 ?? (ui.reply?.w === 'visit' ? ui.reply.n : 0); ui.reply = null;
     if (text != null) { v.log.push({ me: true, t: text, att, rp: rp || undefined }); v.me.cnt += 1; }
     number(v, v.log);
     run('visit', async () => {
         const name = (x) => (x.me ? `@${v.me.id} (guest)` : x.host ? `@${v.host.id} (host)` : `@${x.id}`);
         const log = v.log.slice(-50, text != null ? -1 : undefined).map((x) => logLine(x, name)).join('\n');
-        const out = lines(await gen(visitChat({ v, log, myText: text != null ? `${rp ? `(replying to #${rp}) ` : ''}${attText(att)}${text}` : null, me: v.me, events: v.events, count: pace(v, text, v.cast.length + 1) }), m.visitNote, false));
-        const items = []; let kick = false, muted = 0;
-        for (const x of out) {
+        const q = pump(v.log, v); let kick = false, muted = 0, got = 0, seen = 0;
+        const one = (x) => {
             const k = x.k.toUpperCase();
             if (k === 'KICK') kick = true;
             else if (k === 'MUTE') muted = parseInt(x.v.split('|')[1], 10) || 2;
-            else if (k === 'SYS') items.push({ sys: true, t: x.v });
+            else if (k === 'SYS') { got += 1; q.push({ sys: true, t: x.v }); }
             else if (k === 'MEMBER') member(x.v, v.cast);
-            else if (k === 'REACT') { const [n, e] = cols(x.v); for (const one of emojis(e)) items.push({ react: n.replace(/\D/g, ''), e: one }); }
-            else { const who = vSpeaker(x.k, v); if (who) items.push({ ...who, t: x.v }); }
-        }
-        if (!items.length && !kick) throw new Error('no chat');
+            else if (k === 'REACT') { const [n, e] = cols(x.v); for (const emo of emojis(e)) q.push({ react: n.replace(/\D/g, ''), e: emo }); }
+            else { const who = vSpeaker(x.k, v); if (who) { got += 1; q.push({ ...who, t: x.v }); } }
+        };
+        const feed = (all, upto) => { for (; seen < upto; seen++) one(all[seen]); };
+        try {
+            let raw = null;
+            const task = visitChat({ v, log, myText: text != null ? `${rp ? `(replying to #${rp}) ` : ''}${attText(att)}${text}` : null, myN: text != null ? v.log.at(-1).n : 0, nextN: (v.seq || 0) + 1, me: v.me, events: v.events, count: pace(v, text, v.cast.length + 1) });
+            try { raw = await gen(task, m.visitNote, false, (part) => { const all = lines(part); feed(all, all.length - 1); }); } catch (e) { if (!got) throw e; }
+            if (raw != null) { const all = lines(raw); feed(all, all.length); }
+            if (!got && !kick) throw new Error('no chat');
+        } catch (e) { await q.done(); throw e; }
         v.events = []; v.turn += 1;
-        await stream(v.log, items, v);
+        await q.done();
         if (muted) { v.muteUntil = v.turn + muted; v.log.push({ sys: true, t: `방장이 나를 ${muted}턴 동안 막았어요` }); }
         if (kick) { v.kicked = true; v.log.push({ sys: true, t: '강퇴당했어요' }); }
-    }).then((ok) => { if (ok && meta()?.visit === v) { ui.undo = { w: 'visit', snap, text, att }; render(); } });
+    }).then((ok) => { if (ok && meta()?.visit === v) { ui.undo = { w: 'visit', snap, text, att, rp }; render(); } });
 }
 // a new account: costs diamonds, starts as a newbie again, nobody knows it's the same person
 function newNick() {
@@ -572,7 +628,7 @@ function head() {
     return `<header class="osh-head">
         <div class="osh-top">
             <button class="osh-me" data-act="sheet" data-v="profile" title="내 프로필">${av(p.nick, 'me', 'me')}<span class="osh-me-t"><b>${esc(p.nick)}</b><small>@${esc(p.handle)} · 팔로워 ${num(p.followers)}</small></span></button>
-            ${ui.busy ? `<button class="osh-chip on osh-stop" data-act="stop" title="지금 만드는 것 멈추기">${I('stop')} ${ui.flow ? '바로 보기' : '멈춤'}</button>` : ''}
+            ${ui.busy ? `<button class="osh-chip on osh-stop" data-act="stop" title="지금 만드는 것 멈추기">${ui.asking ? `${I('stop')} 멈춤` : `${I('forward')} 바로 보기`}</button>` : ''}
             <span class="osh-dia" title="다이아">💎 ${num(m.dia)}</span>
             <button class="osh-ic ${ui.gear ? 'on' : ''}" data-act="gear" title="설정">${I('gear')}</button>
             <button class="osh-ic" data-act="close" title="닫기">${I('xmark')}</button>
@@ -584,7 +640,7 @@ function head() {
             <label class="osh-f"><span>말투 샘플</span><textarea class="osh-in" data-cfg="samples" rows="4" placeholder="실제 트윗을 한 줄에 하나씩 붙여 넣어요. 말투를 살리는 데 제일 효과가 커요. 매번 몇 줄씩 골라 말투만 따라 해요.">${esc(cfg().samples ?? '')}</textarea></label>
             ${twice('wipe', '이 채팅의 오슝 기록 다 지우기', '한 번 더 누르면 다 지워져요')}
         </div>` : ''}
-        <nav class="osh-tabs">${[['room', '내 방'], ['push', '스핀함'], ['visit', '남의 방'], ['book', '도감']].map(([k, l]) => `<button class="${ui.tab === k ? 'on' : ''}" data-act="tab" data-v="${k}">${l}</button>`).join('')}</nav>
+        <nav class="osh-tabs" style="--i:${['room', 'push', 'visit', 'book'].indexOf(ui.tab)}">${[['room', '내 방'], ['push', '스핀함'], ['visit', '남의 방'], ['book', '도감']].map(([k, l]) => `<button class="${ui.tab === k ? 'on' : ''}" data-act="tab" data-v="${k}">${l}</button>`).join('')}</nav>
     </header>`;
 }
 
@@ -617,9 +673,11 @@ function pollCard(x) {
         <p class="osh-poll-f">${total}명 투표 · ${x.open ? `<button class="osh-link" data-act="closePoll" data-v="${x.n}">마감하기</button>` : '마감됨'}</p>
     </div>`;
 }
+const WIN = 100, STEP = 50;
 function msgList(list, nameOf, mine) {
     let last = '';
-    return list.map((x) => {
+    const from = Math.max(0, Math.floor((list.length - WIN) / STEP) * STEP - ui.older);
+    return (from > 0 ? `<button class="osh-older" data-act="older">${I('chevron-up')} 이전 대화 보기</button>` : '') + list.slice(from).map((x) => {
         if (x.sys) { last = ''; return `<div class="osh-sys">${esc(x.t)}</div>`; }
         if (x.poll) { last = ''; return pollCard(x); }
         if (x.me) { last = ''; return `<div class="osh-msg me">${bubble(x, mine, list)}</div>`; }
@@ -638,7 +696,7 @@ function sayBox(act, scope, ph, extra = '') {
         ${extra}
         <button type="button" class="osh-ic ${ui.attach ? 'on' : ''}" data-act="attach" title="사진·링크 첨부">${I('paperclip')}</button>
         ${field(scope, ph)}
-        ${ui.busy ? `<button type="button" class="osh-btn sm ghost" data-act="stop">${ui.flow ? '바로 보기' : '멈춤'}</button>` : '<button class="osh-btn sm">보내기</button>'}
+        ${ui.busy ? `<button type="button" class="osh-send stop" data-act="stop" title="${ui.asking ? '멈춤' : '바로 보기'}">${I(ui.asking ? 'stop' : 'forward')}</button>` : `<button class="osh-send" title="보내기">${I('paper-plane')}</button>`}
     </form>`;
 }
 function roomName(x) {
@@ -855,6 +913,11 @@ function render() {
     tmp.innerHTML = `${head()}<main class="osh-body ${chatty ? 'is-chat' : ''}" data-key="${ui.tab}${chatty ? '-chat' : ''}">${body}</main>${sheet ? `<div class="osh-scrim" data-act="unsheet"></div>${sheet}` : ''}`;
     kids(panel, tmp);
     const chatEl = $('osh-chat'); if (chatEl && (stick || chatEl !== chatOld)) chatEl.scrollTop = chatEl.scrollHeight;
+    if (ui.dia != null && ui.dia !== m.dia && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const up = m.dia > ui.dia;
+        panel.querySelector('.osh-dia')?.animate?.([{ transform: 'scale(1)' }, { transform: 'scale(1.22)', color: up ? '#3fb37f' : '#e5534b' }, { transform: 'scale(1)' }], { duration: 480, easing: 'ease-out' });
+    }
+    ui.dia = m.dia;
     if (focus && !panel.contains(document.activeElement)) { const el = panel.querySelector(focus); if (el) { el.focus(); try { el.setSelectionRange(caret, caret); } catch (e) { /* not text */ } } }
 }
 
@@ -904,7 +967,7 @@ function fit(e) {
 function open() { ui.open = true; $('osh-wrap').hidden = false; try { solid(); } catch (e) { /* sheets fall back to the theme colour */ } fit(); render(); }
 function close() { slide(false); ui.open = false; ui.gear = false; ui.sheet = ''; ui.pick = ''; ui.react = ''; $('osh-wrap').hidden = true; document.body.classList.remove('osh-lock'); }
 
-const LOOK = new Set(['close', 'gear', 'tab', 'sheet', 'unsheet', 'pick', 'unpick', 'react', 'reply', 'unreply', 'attach', 'attKind', 'more', 'redo', 'stop', 'kind', 'mkAct', 'capture', 'jump']);
+const LOOK = new Set(['older', 'close', 'gear', 'tab', 'sheet', 'unsheet', 'pick', 'unpick', 'react', 'reply', 'unreply', 'attach', 'attKind', 'more', 'redo', 'stop', 'kind', 'mkAct', 'capture', 'jump']);
 function onClick(e) {
     if (e.target.id === 'osh-wrap') return close();
     const b = e.target.closest('[data-act]'); if (!b || b.tagName === 'FORM' || b.tagName === 'INPUT' || b.tagName === 'TEXTAREA') return;
@@ -915,7 +978,8 @@ function onClick(e) {
     switch (act) {
         case 'close': return close();
         case 'gear': ui.gear = !ui.gear; break;
-        case 'tab': ui.tab = v; ui.gear = false; ui.sheet = ''; ui.pick = ''; break;
+        case 'tab': ui.tab = v; ui.gear = false; ui.sheet = ''; ui.pick = ''; ui.older = 0; break;
+        case 'older': { const c = $('osh-chat'), gap = c ? c.scrollHeight - c.scrollTop : 0; ui.older += WIN; render(); if (c) c.scrollTop = c.scrollHeight - gap; return; }   // stay on the line I was reading
         case 'sheet': ui.sheet = v; ui.pick = ''; ui.gear = false; break;
         case 'unsheet': ui.sheet = ''; ui.pick = ''; break;
         case 'pick': if (!m.cast.some((c) => c.id === v)) return; ui.pick = v; ui.sheet = ''; break;
@@ -958,7 +1022,8 @@ function onClick(e) {
         case 'goVisit': return goVisit();
         case 'vpeek': return visitSay(null);
         case 'nickOpen': ui.nick = !ui.nick; break;
-        case 'react': { const k = `${b.dataset.w}:${v}`; ui.react = ui.react === k ? '' : k; ui.cap = 0; break; }
+        case 'react': { if (String(window.getSelection?.() ?? '').trim()) return;   // dragging to copy text is not a tap
+            const k = `${b.dataset.w}:${v}`; ui.react = ui.react === k ? '' : k; ui.cap = 0; break; }
         case 'emo': myReact(b.dataset.w, v, b.dataset.e); saveMeta(); break;
         case 'attach': ui.attach = !ui.attach; break;
         case 'attKind': ui.attKind = v; break;
@@ -1038,5 +1103,5 @@ function mount() {
     const { eventSource, event_types } = ctx();
     mount();
     eventSource.on(event_types.APP_READY, mount);
-    eventSource.on(event_types.CHAT_CHANGED, () => { ui.inputs = {}; ui.sheet = ''; ui.pick = ''; ui.react = ''; ui.reply = null; ui.undo = null; ui.more.clear(); render(); });
+    eventSource.on(event_types.CHAT_CHANGED, () => { ui.inputs = {}; ui.older = 0; ui.dia = null; ui.sheet = ''; ui.pick = ''; ui.react = ''; ui.reply = null; ui.undo = null; ui.more.clear(); render(); });
 })();
